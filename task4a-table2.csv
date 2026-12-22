@@ -1,6 +1,6 @@
 ,length,length,molecular_weight,molecular_weight,pI,pI,GRAVY,GRAVY,instability_index,instability_index,score,score
 ,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
 experiment,,,,,,,,,,,,
-High temperature,103.0,0.0,11448.823,418.219,5.502,0.644,-0.274,0.295,36.276,10.141,0.714,0.088
-Low temperature,103.0,0.0,10360.102,1584.169,6.45,2.475,0.164,0.694,34.121,51.39,0.624,0.331
-Mid temperature,103.0,0.0,10879.126,715.754,7.826,2.985,0.203,1.033,21.562,4.98,0.584,0.1
+High temperature,253.0,0.0,28485.54,1017.946,5.215,0.776,-0.38,0.129,34.281,2.9,0.662,0.073
+Low temperature,253.0,0.0,23739.566,4135.612,6.609,2.485,0.216,0.78,48.251,28.258,0.426,0.302
+Mid temperature,253.0,0.0,27303.428,2085.148,7.599,2.787,-0.084,0.325,28.534,4.494,0.628,0.116
