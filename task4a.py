@@ -1,10 +1,6 @@
 '''
 Code adapted from and methods learned through the CSC3431 (Engineering Biology and AI)
 lecture slides and practical materials by Jichun Li, Newcastle University 2026.
-
-Code has also been adapted from my CSC3432 Coursework code, which adapts code and
-uses learned methods from CSC3432 (Biomedical Data Analytics and AI) lecture slides and
-practical materials by Dr Pawel Widera and Jaume Bacardit, Newcastle University 2026.
 '''
 
 import os
@@ -27,8 +23,8 @@ PICKLE_PATH = 'processed/task4_sequences.pkl'
 CANDIDATE_PATH = 'processed/task4_candidates.csv'
 MODEL_ID = 'AI4PD/ProtGPT3-112M-dpo'
 
-SEED = 127  # Need for reproducibility
-RUNS = 3    # Repeats of each configuration (one sequence is weak evidence)
+SEED = 127  # for reproducibility
+RUNS = 3    # repeats for each configuration (one sequence not enough evidence)
 CANDIDATES = 3
 
 sb.set_style('whitegrid')
@@ -36,24 +32,16 @@ sb.set_context('paper')
 sb.set_palette('deep', color_codes=True)
 
 # Set configurations to compare (one change at a time from middle setting)
+# Changed from 100 max new tokens to 250 after first run because sequneces getting cut off short
 configs = [
-    dict(name='Low temperature', prefix='MKT', temperature=0.4, top_p=0.9, max_new_tokens=100),
-    dict(name='Mid temperature', prefix='MKT', temperature=0.8, top_p=0.9, max_new_tokens=100),
-    dict(name='High temperature', prefix='MKT', temperature=1.2, top_p=0.9, max_new_tokens=100),
+    dict(name='Low temperature', prefix='MKT', temperature=0.4, top_p=0.9, max_new_tokens=250),
+    dict(name='Mid temperature', prefix='MKT', temperature=0.8, top_p=0.9, max_new_tokens=250),
+    dict(name='High temperature', prefix='MKT', temperature=1.2, top_p=0.9, max_new_tokens=250)
 ]
 
 CANONICAL_AA = set('ACDEFGHIKLMNPQRSTVWY')
 
-'''
-The following 2 functions are blocks of code taken from the Topic 8 Practical 2 notebook:
-Section 2 - Generate your first protein
-Author: Jichun Li, Newcastle University 2026
-Access date: 22.12.26
-I have adapted the code by making the generation settings arguments so the 
-experiment can loop through them. 
-'''
-
-# Keep the 20 standard amino acids (drops direction token and anything else)
+# Keep 20 standard amino acids (drops direction token and everything else)
 def clean_protein_sequence(text):
     text = text.upper()
     return ''.join(ch for ch in text if ch in CANONICAL_AA)
@@ -106,7 +94,7 @@ def amino_acid_composition(sequence):
     sequence = clean_protein_sequence(sequence)
     return {aa: sequence.count(aa) / len(sequence) for aa in sorted(CANONICAL_AA)}
 
-# Find longest run of the same amino acid (long runs are low-complexity, not protein like)
+# Find longest run of same amino acid (long runs are low-complexity - not protein like)
 def longest_repeat(sequence):
     longest, run = 1, 1
     for i in range(1, len(sequence)):
@@ -115,14 +103,14 @@ def longest_repeat(sequence):
     return longest
 
 # Score candidates on how soluble, stable and complex they are
-# Each property scaled 0-1 then averaged so no property takes over
+# Each property scaled 0-1 and averaged so no property takes over
 def candidate_score(row):
-    soluble = 1 - min(abs(row['GRAVY']) / 1.5, 1)              # GRAVY near 0
-    stable = 1 - min(row['instability_index'] / 80, 1)          # Lower instability index
-    complexity = 1 - min((row['longest_repeat'] - 1) / 6, 1)    # Shorter repeats
+    soluble = 1 - min(abs(row['GRAVY']) / 1.5, 1)  # GRAVY near 0
+    stable = 1 - min(row['instability_index'] / 80, 1)  # lower instability index
+    complexity = 1 - min((row['longest_repeat'] - 1) / 6, 1)  # shorter repeats
     return round(np.mean([soluble, stable, complexity]), 3)
 
-# Get pickle if there is one (to save processing time)
+# Get pickle if exists (to save processing time)
 def get_generated_data():
     if os.path.exists(PICKLE_PATH):
         return pd.read_pickle(PICKLE_PATH)
@@ -172,7 +160,7 @@ generated = get_generated_data()
 # Score and rank each sequence
 generated['score'] = generated.apply(candidate_score, axis=1)
 generated = generated.sort_values('score', ascending=False).reset_index(drop=True)
-generated['candidate'] = ['C' + str(i + 1) for i in range(len(generated))]
+generated['candidate'] = ['P' + str(i + 1) for i in range(len(generated))]
 
 # Build table of all sequences and save to results
 columns = ['candidate', 'experiment', 'run', 'temperature', 'length', 'molecular_weight',
@@ -180,33 +168,34 @@ columns = ['candidate', 'experiment', 'run', 'temperature', 'length', 'molecular
 print(generated[columns].round(3).to_string(index=False))
 generated.round(3).to_csv('results/task4a-table1.csv', index=False)
 
-# Compare and build table of results of each configuration
-# Standard deviation shows spread across the repeats
+# Compare and build table of results for each configuration
+# Standard deviation shows spread across repeats
 summary = (generated
            .groupby('experiment')[['length', 'molecular_weight', 'pI', 'GRAVY', 'instability_index', 'score']]
            .agg(['mean', 'std']).round(3))
 print(summary.to_string())
 summary.to_csv('results/task4a-table2.csv')
 
-# Plot, save and show boxplots of properties for each configuration
-properties = ['length', 'pI', 'GRAVY', 'instability_index']
-fig, axes = plt.subplots(1, 4, figsize=(16, 4))
+# Plot, save and display boxplots of properties for each configuration
+properties = ['molecular_weight', 'pI', 'GRAVY', 'instability_index', 'longest_repeat']
+order = ['Low temperature', 'Mid temperature', 'High temperature']
+fig, axes = plt.subplots(1, 5, figsize=(20, 4))
 for ax, prop in zip(axes, properties):
-    sb.boxplot(data=generated, x='experiment', y=prop, ax=ax, color='lightblue')
-    sb.stripplot(data=generated, x='experiment', y=prop, ax=ax, color='black', size=4)
+    sb.boxplot(data=generated, x='experiment', y=prop, ax=ax, color='lightblue', order=order)
+    sb.stripplot(data=generated, x='experiment', y=prop, ax=ax, color='black', size=4, order=order)
     ax.set(title=f'{prop} by configuration', xlabel='')
     ax.tick_params(axis='x', rotation=20)
 plt.tight_layout()
 plt.savefig('results/task4a-fig1.png', dpi=300, bbox_inches='tight')
 plt.show()
 
-# Take top scoring sequences as the candidates to plate out
+# Take top scoring sequences as candidates to plate out
 candidates = generated.head(CANDIDATES).copy()
 print('Candidates chosen for the plate:')
 print(candidates[['candidate', 'experiment', 'temperature', 'length', 'GRAVY',
                   'instability_index', 'score']].round(3).to_string(index=False))
 
-# Plot, save and show amino acid composition of each candidate
+# Plot, save and display amino acid composition of each candidate
 composition = pd.DataFrame({row['candidate']: amino_acid_composition(row['sequence'])
                             for _, row in candidates.iterrows()})
 ax = composition.plot(kind='bar', figsize=(11, 4), width=0.8)
